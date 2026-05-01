@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ヘキサ・ディベート</title>
+<style>
+:root{
+  --bg:#eef3fb;
+  --grid:#dfe7f3;
+  --text:#182230;
+  --muted:#5c6878;
+  --line:#cfdae9;
+  --tray-bg:#dde7f5;
+  --tray-line:#bfccdf;
+
+  --hex-w:146px;
+  --hex-h:126px;
+  --tray-w:188px;
+
+  --core-fill-1:#f7e7a3;
+  --core-fill-2:#eaca59;
+  --core-line:#c69400;
+
+  --time-fill-1:#b1d3ff;
+  --time-fill-2:#79adf6;
+  --time-line:#3d7fe0;
+
+  --structure-fill-1:#e0c0ff;
+  --structure-fill-2:#c892fa;
+  --structure-line:#8b4dd7;
+
+  --social-fill-1:#ffd1bf;
+  --social-fill-2:#ffab82;
+  --social-line:#de6d37;
+
+  --debate-fill-1:#abeecf;
+  --debate-fill-2:#6dd3a0;
+  --debate-line:#169b68;
+
+  --citizen-fill-1:#ffd9e7;
+  --citizen-fill-2:#ffb8cf;
+  --citizen-line:#d35b87;
+
+  --shadow:0 8px 20px rgba(20,30,60,.12);
+  --shadow-strong:0 18px 34px rgba(20,30,60,.20);
+  --hud-shadow:0 8px 16px rgba(20,30,60,.08);
+}
+*{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+html,body{
+  margin:0;height:100%;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;
+  background:
+    radial-gradient(circle at 1px 1px,var(--grid) 1.2px,transparent 0) 0 0/28px 28px,
+    linear-gradient(180deg, #f5f8fe 0%, var(--bg) 100%);
+  color:var(--text);
+}
+#app{position:relative;width:100vw;height:100vh;overflow:hidden}
+#viewport{
+  position:absolute;inset:0;overflow:hidden;touch-action:none;
+}
+#workspace{
+  position:absolute;left:0;top:0;
+  width:4200px;height:3000px;
+  transform:translate(0px,0px);
+  transform-origin:0 0;
+}
+#viewport.panning{cursor:grabbing}
+#tray{
+  position:absolute;left:0;top:0;bottom:0;width:var(--tray-w);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 120px),
+    var(--tray-bg);
+  border-right:1px solid var(--tray-line);
+  box-shadow:0 0 0 1px rgba(255,255,255,.45) inset, 8px 0 28px rgba(40,54,84,.08);
+  overflow-y:auto;overflow-x:hidden;
+  padding:18px 0 calc(var(--hex-h) + 24px);
+  z-index:50;
+  scrollbar-width:thin;
+}
+#tray::-webkit-scrollbar{width:8px}
+#tray::-webkit-scrollbar-thumb{background:rgba(100,115,145,.42);border-radius:8px}
+.group-block{padding:0 0 8px}
+.group-label{
+  font-size:16.5px;
+  font-weight:900;
+  letter-spacing:.04em;
+  color:#334154;
+  margin:12px 10px 10px;
+  position:relative;
+  z-index:1;
+  display:inline-block;
+  padding:4px 10px;
+  background:transparent;
+  border:1.5px solid rgba(120,137,164,.92);
+  border-radius:999px;
+  box-shadow:none;
+}
+.hex{
+  width:var(--hex-w);height:var(--hex-h);
+  display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:16px 16px 15px;
+  font-size:20px;font-weight:900;line-height:1.2;
+  color:var(--text);
+  clip-path:polygon(25% 4%,75% 4%,96% 50%,75% 96%,25% 96%,4% 50%);
+  border:3px solid var(--line);
+  box-shadow:var(--shadow);
+  user-select:none;
+  transform-origin:center center;
+  will-change:left,top,transform;
+  letter-spacing:.01em;
+  text-wrap:balance;
+  position:relative;
+}
+.hex::before{
+  content:"";
+  position:absolute;inset:7px;
+  clip-path:inherit;
+  background:linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,0) 58%);
+  pointer-events:none;
+}
+.hex::after{
+  content:"";
+  position:absolute;inset:0;
+  clip-path:inherit;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(0,0,0,.05);
+  pointer-events:none;
+}
+.hex .marker{
+  position:absolute;
+  top:8px;left:50%;transform:translateX(-50%);
+  font-size:30px;line-height:1;font-weight:900;
+  text-shadow:
+    -1px -1px 0 #fff,
+    1px -1px 0 #fff,
+    -1px 1px 0 #fff,
+    1px 1px 0 #fff,
+    0 0 6px rgba(255,255,255,.85);
+  pointer-events:none;
+}
+.hex .marker.marker-pop{
+  animation:markerPop 420ms cubic-bezier(.18,.9,.2,1);
+}
+.mark-burst{
+  position:absolute;
+  width:34px;
+  height:34px;
+  border-radius:999px;
+  border:3px solid rgba(255,255,255,.72);
+  box-shadow:0 0 0 6px rgba(255,210,90,.18), 0 0 22px rgba(255,210,90,.32);
+  pointer-events:none;
+  z-index:9996;
+  transform:translate(-50%,-50%) scale(.45);
+  opacity:1;
+  transition:transform 420ms cubic-bezier(.18,.9,.2,1), opacity 420ms ease-out;
+}
+@keyframes markerPop{
+  0%{transform:translateX(-50%) scale(.25);opacity:.15}
+  35%{transform:translateX(-50%) scale(1.45);opacity:1}
+  68%{transform:translateX(-50%) scale(.88)}
+  100%{transform:translateX(-50%) scale(1);opacity:1}
+}
+.hex .label{
+  position:relative;
+  z-index:1;
+}
+#workspace .hex.core .label{
+  max-width:98px;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:4;
+  overflow:hidden;
+  line-clamp:4;
+  font-size:15.5px;
+  line-height:1.02;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+#workspace .hex.core .label:empty::before{
+  content:" ";
+}
+#tray .hex{
+  position:relative;
+  margin:0 auto 10px;
+  touch-action:pan-y;
+}
+#tray .hex:active{transform:scale(.985)}
+#tray .hex.ghosting{opacity:.42}
+#workspace .hex{
+  position:absolute;
+  touch-action:none;
+  transition:transform 90ms ease, box-shadow 110ms ease, filter 110ms ease;
+}
+#workspace .hex.dragging{
+  z-index:9999;
+  box-shadow:var(--shadow-strong);
+  transform:scale(1.045);
+  filter:saturate(1.05);
+}
+#workspace .hex.from-tray{
+  opacity:.98;
+  transition:none;
+}
+#workspace .hex.extracted{
+  box-shadow:0 20px 38px rgba(20,30,60,.24);
+  transform:scale(1.06);
+}
+#workspace .hex.snap-candidate{
+  box-shadow:
+    0 0 0 4px rgba(255,255,255,.86),
+    0 0 0 13px rgba(71,121,230,.20),
+    0 20px 46px rgba(71,121,230,.30),
+    var(--shadow-strong);
+}
+#workspace .hex.snap-flash{
+  animation:snapPulse 420ms cubic-bezier(.18,.9,.2,1);
+}
+#workspace .hex.drop-flash{
+  animation:dropSettle 220ms ease-out;
+}
+#workspace .hex.spawn-flash{
+  animation:spawnPop 520ms cubic-bezier(.18,.9,.2,1);
+}
+#workspace .hex.blessed-peer{
+  animation:peerBless 360ms ease-out;
+}
+.snap-burst{
+  position:absolute;
+  width:12px;
+  height:12px;
+  border-radius:999px;
+  background:rgba(255,220,90,.95);
+  box-shadow:
+    0 0 0 2px rgba(255,255,255,.9),
+    0 0 18px rgba(255,200,60,.55);
+  pointer-events:none;
+  z-index:9998;
+  transform:translate(-50%,-50%) scale(.45);
+  opacity:1;
+  transition:transform 520ms cubic-bezier(.18,.9,.2,1), opacity 520ms ease-out;
+}
+.snap-ring{
+  position:absolute;
+  width:42px;
+  height:42px;
+  border-radius:999px;
+  border:3px solid rgba(255,210,70,.42);
+  box-shadow:0 0 0 7px rgba(255,255,255,.52);
+  pointer-events:none;
+  z-index:9997;
+  transform:translate(-50%,-50%) scale(.45);
+  opacity:1;
+  transition:transform 560ms cubic-bezier(.18,.9,.2,1), opacity 560ms ease-out;
+}
+@keyframes snapPulse{
+  0%{transform:scale(1.02)}
+  22%{transform:scale(1.16)}
+  55%{transform:scale(.96)}
+  78%{transform:scale(1.05)}
+  100%{transform:scale(1)}
+}
+@keyframes dropSettle{
+  0%{transform:scale(1.04)}
+  100%{transform:scale(1)}
+}
+@keyframes spawnPop{
+  0%{transform:scale(.72);opacity:.18}
+  28%{transform:scale(1.16);opacity:1}
+  62%{transform:scale(.97)}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes peerBless{
+  0%{filter:brightness(1);transform:scale(1)}
+  35%{filter:brightness(1.16) saturate(1.08);transform:scale(1.045)}
+  100%{filter:brightness(1);transform:scale(1)}
+}
+.hex.core{background:linear-gradient(180deg,var(--core-fill-1),var(--core-fill-2));border-color:var(--core-line)}
+.hex.time{background:linear-gradient(180deg,var(--time-fill-1),var(--time-fill-2));border-color:var(--time-line)}
+.hex.structure{background:linear-gradient(180deg,var(--structure-fill-1),var(--structure-fill-2));border-color:var(--structure-line)}
+.hex.social{background:linear-gradient(180deg,var(--social-fill-1),var(--social-fill-2));border-color:var(--social-line)}
+.hex.debate{background:linear-gradient(180deg,var(--debate-fill-1),var(--debate-fill-2));border-color:var(--debate-line)}
+.hex.citizen{background:linear-gradient(180deg,var(--citizen-fill-1),var(--citizen-fill-2));border-color:var(--citizen-line)}
+
+.floating{
+  position:absolute;z-index:40;
+  background:rgba(248,250,253,.88);
+  border:1px solid rgba(207,218,233,.95);
+  box-shadow:var(--hud-shadow);
+  backdrop-filter:blur(6px);
+}
+#clearBtn{
+  left:206px;top:14px;width:112px;height:48px;
+  border-radius:15px;padding:0 12px;
+  font-size:14px;font-weight:800;color:#2f3c4f;
+}
+#trash{
+  position:absolute;
+  right:14px;top:14px;
+  z-index:40;
+  width:132px;height:112px;border-radius:18px;
+  border:2px dashed rgba(214,103,103,.78);
+  background:rgba(248,250,253,.82);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:6px;color:#b05252;
+  box-shadow:0 6px 14px rgba(20,30,60,.06);
+  transition:transform 90ms ease, background 90ms ease, border-color 90ms ease, box-shadow 90ms ease;
+}
+#trash .icon{font-size:28px;line-height:1}
+#trash .label{font-size:14px;font-weight:900}
+#trash.active{
+  transform:scale(1.06);
+  background:#ffebeb;
+  border-color:#d94141;
+  box-shadow:0 0 0 7px rgba(217,65,65,.12), var(--hud-shadow);
+}
+#coreEditor{
+  position:absolute;
+  z-index:80;
+  display:none;
+  gap:8px;
+  align-items:center;
+  background:rgba(255,255,255,.96);
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:var(--hud-shadow);
+  padding:8px;
+  backdrop-filter:blur(6px);
+  max-width:min(92vw, 440px);
+}
+#coreEditor.show{display:flex}
+#coreEditor input{
+  width:300px;
+  border:1px solid #cfd8e6;
+  border-radius:10px;
+  padding:9px 10px;
+  font-size:14px;
+  font-weight:700;
+  color:var(--text);
+  outline:none;
+  background:#fff;
+  -webkit-user-select:text;
+  user-select:text;
+}
+#coreEditor input:focus{
+  border-color:#86a8ea;
+  box-shadow:0 0 0 3px rgba(90,130,220,.14);
+}
+#coreEditor button{
+  border:1px solid var(--line);
+  background:#fff;
+  border-radius:10px;
+  padding:9px 10px;
+  font-size:13px;
+  font-weight:800;
+  color:var(--text);
+}
+@media (max-width:900px){
+  :root{--hex-w:136px;--hex-h:118px;--tray-w:176px}
+  .hex{font-size:18px}
+  #clearBtn{left:184px;top:8px;width:100px;height:48px}
+  #trash{right:8px;top:8px;width:116px;height:104px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport"><div id="workspace"></div></div>
+  <div id="tray"></div>
+  <button id="clearBtn" class="floating">全リセット</button>
+  <div id="trash"><div class="icon">🗑️</div><div class="label">戻す</div></div>
+  <div id="coreEditor"><input id="coreEditorInput" maxlength="20" /><button id="coreEditorOk">OK</button><button id="coreEditorCancel">閉じる</button></div>
+</div>
+
+<script>
+const baseGroups = [
+  { label:'歴史学者', className:'time', items:['過去','背景','変化','未来'] },
+  { label:'アナリスト', className:'structure', items:['前提','原因','影響','経済'] },
+  { label:'政治家', className:'social', items:['文化','比較','リスク','政治'] },
+  { label:'記者', className:'debate', items:['根拠','具体例','反論','定義'] },
+  { label:'市民', className:'citizen', items:['疑問','対案','具体例','つながり'] }
+];
+
+const viewport = document.getElementById('viewport');
+const workspace = document.getElementById('workspace');
+const tray = document.getElementById('tray');
+const clearBtn = document.getElementById('clearBtn');
+const trash = document.getElementById('trash');
+const coreEditor = document.getElementById('coreEditor');
+const coreEditorInput = document.getElementById('coreEditorInput');
+const coreEditorOk = document.getElementById('coreEditorOk');
+const coreEditorCancel = document.getElementById('coreEditorCancel');
+
+const markerCycle = [
+  { text:'', color:'transparent' },
+  { text:'♥', color:'#d94141' },
+  { text:'♕', color:'#caa100' }
+];
+
+const usedTrayItems = new Set();
+let panX = 0;
+let panY = 0;
+let panState = null;
+let trayPending = null;
+let dragState = null;
+let rafMove = 0;
+let zCounter = 10;
+let coreEditTarget = null;
+
+const TRAY_DRAG_THRESHOLD = 8;
+const BOARD_DRAG_THRESHOLD = 7;
+const EXTRACT_MARGIN = 10;
+
+function cssNum(name){return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))}
+function getHexW(){return cssNum('--hex-w')}
+function getHexH(){return cssNum('--hex-h')}
+function stepX(){return getHexW()*0.75}
+function stepY(){return getHexH()*0.50}
+function snapRadius(){return Math.max(54,getHexW()*0.34)}
+function trayKey(label,className){return `${className}::${label}`}
+function currentGroups(){return baseGroups}
+function applyPan(){workspace.style.transform=`translate(${panX}px, ${panY}px)`}
+
+function updateMarker(el){
+  const marker = el.querySelector('.marker');
+  if(el.dataset.markerLocked === '1'){
+    marker.textContent='';
+    marker.style.color='transparent';
+    return;
+  }
+  const idx = parseInt(el.dataset.markIndex || '0', 10) || 0;
+  const item = markerCycle[idx];
+  marker.textContent = item.text;
+  marker.style.color = item.color;
+}
+function cycleMarker(el){
+  if(el.dataset.markerLocked === '1') return;
+  const idx = parseInt(el.dataset.markIndex || '0', 10) || 0;
+  el.dataset.markIndex = String((idx + 1) % markerCycle.length);
+  updateMarker(el);
+  triggerMarkerEffect(el);
+}
+
+function triggerMarkerEffect(el){
+  const marker = el.querySelector('.marker');
+  if(!marker) return;
+
+  marker.classList.remove('marker-pop');
+  void marker.offsetWidth;
+  marker.classList.add('marker-pop');
+  setTimeout(() => marker.classList.remove('marker-pop'), 440);
+
+  const markText = marker.textContent || '';
+  if(!markText) return;
+
+  const x = (parseFloat(el.style.left) || 0) + getHexW()/2;
+  const y = (parseFloat(el.style.top) || 0) + 24;
+
+  const burst = document.createElement('div');
+  burst.className = 'mark-burst';
+  burst.style.left = `${x}px`;
+  burst.style.top = `${y}px`;
+  workspace.appendChild(burst);
+
+  requestAnimationFrame(() => {
+    burst.style.transform = 'translate(-50%,-50%) scale(2.2)';
+    burst.style.opacity = '0';
+  });
+  setTimeout(() => burst.remove(), 460);
+
+  if(navigator.vibrate) navigator.vibrate(8);
+}
+function setHexLabel(el,text){
+  el.dataset.label=text;
+  const labelEl = el.querySelector('.label');
+  if(labelEl) labelEl.textContent=text;
+}
+function makeHex(label,className){
+  const el = document.createElement('div');
+  el.className = `hex ${className}`;
+  el.dataset.label = label;
+  el.dataset.kind = className;
+  el.dataset.markIndex = '0';
+  el.dataset.markerLocked = className === 'core' ? '1' : '0';
+  el.dataset.coreEditable = className === 'core' ? '1' : '0';
+
+  const marker = document.createElement('div');
+  marker.className = 'marker';
+  const labelEl = document.createElement('div');
+  labelEl.className = 'label';
+  labelEl.textContent = label;
+  el.appendChild(marker);
+  el.appendChild(labelEl);
+  updateMarker(el);
+  return el;
+}
+function fillTray(){
+  tray.innerHTML='';
+  currentGroups().forEach(group=>{
+    const block = document.createElement('div');
+    block.className='group-block';
+    const title = document.createElement('div');
+    title.className='group-label';
+    title.textContent=group.label;
+    block.appendChild(title);
+    group.items.forEach(item=>{
+      if(usedTrayItems.has(trayKey(item,group.className))) return;
+      const hex = makeHex(item, group.className);
+      hex.dataset.source='tray';
+      hex.addEventListener('pointerdown', startTrayPointerDown);
+      block.appendChild(hex);
+    });
+    tray.appendChild(block);
+  });
+}
+function addBackToTray(label,className){
+  usedTrayItems.delete(trayKey(label,className));
+  const blocks = Array.from(tray.querySelectorAll('.group-block'));
+  const block = blocks.find(b=>{
+    const title = b.querySelector('.group-label');
+    return title && title.textContent === (
+      className === 'time' ? '歴史学者' :
+      className === 'structure' ? 'アナリスト' :
+      className === 'social' ? '政治家' :
+      className === 'debate' ? '記者' :
+      className === 'citizen' ? '市民' : ''
+    );
+  });
+  if(!block) return;
+  const exists = Array.from(block.querySelectorAll('.hex')).some(h=>h.dataset.label===label && h.dataset.kind===className);
+  if(exists) return;
+  const hex = makeHex(label,className);
+  hex.dataset.source='tray';
+  hex.addEventListener('pointerdown', startTrayPointerDown);
+  const group = currentGroups().find(g=>g.className===className);
+  const order = (group?.items || []).indexOf(label);
+  const before = Array.from(block.querySelectorAll('.hex')).find(h=>{
+    const idx = (group?.items || []).indexOf(h.dataset.label);
+    return idx > order;
+  });
+  if(before) block.insertBefore(hex,before);
+  else block.appendChild(hex);
+}
+function createBoardHex(label,className,x,y){
+  const el = makeHex(label,className);
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.zIndex = ++zCounter;
+  el.addEventListener('pointerdown', startDragExisting);
+  workspace.appendChild(el);
+  return el;
+}
+function placeInitialCore(){
+  const rect = viewport.getBoundingClientRect();
+  const x = -panX + Math.round((rect.width - getHexW()) / 2);
+  const y = -panY + Math.round((rect.height - getHexH()) / 2);
+  createBoardHex('', 'core', x, y);
+}
+
+function trayWidth(){return tray.getBoundingClientRect().width}
+function pointerToWorkspace(clientX,clientY){
+  const rect = viewport.getBoundingClientRect();
+  return {x:clientX - rect.left - panX, y:clientY - rect.top - panY};
+}
+function constrain(x,y){
+  const minX = trayWidth() + 12 - panX;
+  return {x:Math.max(minX,x), y};
+}
+function constrainLoose(x,y){return {x,y}}
+function snapAnchorX(){return trayWidth()+84+getHexW()/2}
+function snapAnchorY(){return 72+getHexH()/2}
+function gridToPosition(q,r){
+  const centerX = snapAnchorX() + q*stepX();
+  const centerY = snapAnchorY() + r*getHexH() + (Math.abs(q%2)*stepY());
+  return {x:centerX-getHexW()/2, y:centerY-getHexH()/2};
+}
+function candidateSnapPositions(x,y){
+  let best = null;
+
+  function consider(px, py, q='', r=''){
+    const d = Math.hypot(px - x, py - y);
+    if(!best || d < best.d) best = {x:px, y:py, d, q, r};
+  }
+
+  // 既存ヘキサゴンの6方向へ吸着。初期ヘキサゴンが中央任意位置でも接続できるようにする。
+  const ignore = dragState ? dragState.hex : null;
+  const neighbors = [
+    [0, -getHexH()],
+    [stepX(), -stepY()],
+    [stepX(), stepY()],
+    [0, getHexH()],
+    [-stepX(), stepY()],
+    [-stepX(), -stepY()]
+  ];
+
+  Array.from(workspace.querySelectorAll('.hex')).forEach(el => {
+    if(el === ignore) return;
+    if(el.classList.contains('from-tray') && !el.classList.contains('extracted')) return;
+    const bx = parseFloat(el.style.left) || 0;
+    const by = parseFloat(el.style.top) || 0;
+    neighbors.forEach(([dx, dy]) => consider(bx + dx, by + dy));
+  });
+
+  // 既存札がない場合や遠くに置く場合のため、従来の見えないグリッドも残す。
+  const cx = x + getHexW()/2;
+  const cy = y + getHexH()/2;
+  const qApprox = Math.round((cx - snapAnchorX()) / stepX());
+  for(let q=qApprox-3; q<=qApprox+3; q++){
+    const offsetY = Math.abs(q%2)*stepY();
+    const rApprox = Math.round((cy - snapAnchorY() - offsetY) / getHexH());
+    for(let r=rApprox-3; r<=rApprox+3; r++){
+      const pos = gridToPosition(q,r);
+      consider(pos.x, pos.y, q, r);
+    }
+  }
+  return best;
+}
+
+function triggerSnapEffect(el){
+  el.classList.remove('snap-flash');
+  void el.offsetWidth;
+  el.classList.add('snap-flash');
+  setTimeout(()=>el.classList.remove('snap-flash'), 430);
+  triggerSnapCelebration(el);
+  if(navigator.vibrate) navigator.vibrate([14,18,14]);
+}
+
+function triggerSnapCelebration(el){
+  const x = (parseFloat(el.style.left) || 0) + getHexW()/2;
+  const y = (parseFloat(el.style.top) || 0) + getHexH()/2;
+
+  const ring = document.createElement('div');
+  ring.className = 'snap-ring';
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  workspace.appendChild(ring);
+  requestAnimationFrame(() => {
+    ring.style.transform = 'translate(-50%,-50%) scale(3.1)';
+    ring.style.opacity = '0';
+  });
+  setTimeout(() => ring.remove(), 620);
+
+  const count = 8;
+  for(let i=0; i<count; i++){
+    const angle = (Math.PI * 2 * i / count) - Math.PI/2;
+    const dot = document.createElement('div');
+    dot.className = 'snap-burst';
+    dot.style.left = `${x}px`;
+    dot.style.top = `${y}px`;
+    workspace.appendChild(dot);
+    const dist = 62 + (i % 2) * 18;
+    requestAnimationFrame(() => {
+      dot.style.transform = `translate(${Math.cos(angle)*dist - 6}px, ${Math.sin(angle)*dist - 6}px) scale(1)`;
+      dot.style.opacity = '0';
+    });
+    setTimeout(() => dot.remove(), 620);
+  }
+
+  const nearest = findNearestHex(el);
+  if(nearest){
+    nearest.classList.remove('blessed-peer');
+    void nearest.offsetWidth;
+    nearest.classList.add('blessed-peer');
+    setTimeout(() => nearest.classList.remove('blessed-peer'), 380);
+  }
+}
+
+function findNearestHex(el){
+  const x = parseFloat(el.style.left) || 0;
+  const y = parseFloat(el.style.top) || 0;
+  let best = null;
+  let bestD = Infinity;
+  Array.from(workspace.querySelectorAll('.hex')).forEach(other => {
+    if(other === el) return;
+    const ox = parseFloat(other.style.left) || 0;
+    const oy = parseFloat(other.style.top) || 0;
+    const d = Math.hypot(ox-x, oy-y);
+    if(d < bestD){
+      bestD = d;
+      best = other;
+    }
+  });
+  return bestD <= getHexW()*1.05 ? best : null;
+}
+function triggerDropEffect(el){
+  el.classList.remove('drop-flash');
+  void el.offsetWidth;
+  el.classList.add('drop-flash');
+  setTimeout(()=>el.classList.remove('drop-flash'), 240);
+}
+function triggerSpawnEffect(el){
+  el.classList.remove('spawn-flash');
+  void el.offsetWidth;
+  el.classList.add('spawn-flash');
+  setTimeout(()=>el.classList.remove('spawn-flash'), 560);
+  if(navigator.vibrate) navigator.vibrate([12,18,12]);
+}
+
+function openCoreEditor(targetEl,initialText){
+  coreEditTarget = targetEl || null;
+  coreEditorInput.value = (initialText || '').slice(0,20);
+  const rect = targetEl.getBoundingClientRect();
+  const appRect = document.getElementById('app').getBoundingClientRect();
+
+  coreEditor.classList.add('show');
+  coreEditor.style.left='0px';
+  coreEditor.style.top='0px';
+
+  const editorWidth = Math.min(coreEditor.offsetWidth || 260, appRect.width - 16);
+  const editorHeight = coreEditor.offsetHeight || 56;
+
+  let left = rect.left - appRect.left;
+  let top = rect.bottom - appRect.top + 8;
+
+  const minLeft = trayWidth() + 12;
+  const maxLeft = appRect.width - editorWidth - 8;
+  left = Math.max(minLeft, Math.min(maxLeft, left));
+
+  const maxTop = appRect.height - editorHeight - 8;
+  top = Math.max(8, Math.min(maxTop, top));
+
+  coreEditor.style.left = `${left}px`;
+  coreEditor.style.top = `${top}px`;
+  coreEditorInput.focus();
+  coreEditorInput.select();
+}
+function closeCoreEditor(){
+  coreEditor.classList.remove('show');
+  coreEditTarget = null;
+}
+function applyCoreEditor(){
+  if(!coreEditTarget){closeCoreEditor();return}
+  const text = coreEditorInput.value.replace(/\s+/g,' ').trim().slice(0,20);
+  setHexLabel(coreEditTarget, text);
+  triggerSpawnEffect(coreEditTarget);
+  closeCoreEditor();
+}
+
+function startTrayPointerDown(e){
+  e.preventDefault();
+  e.stopPropagation();
+  const rect = e.currentTarget.getBoundingClientRect();
+  const hitX = e.clientX - rect.left;
+  const rightHalf = hitX >= rect.width * 0.5;
+  trayPending = {
+    pointerId:e.pointerId,
+    label:e.currentTarget.dataset.label,
+    kind:e.currentTarget.dataset.kind,
+    startX:e.clientX,startY:e.clientY,
+    sourceEl:e.currentTarget,
+    offsetX:e.clientX-rect.left,
+    offsetY:e.clientY-rect.top,
+    extracted:false,
+    mode:rightHalf ? 'dragCandidate' : 'undecided'
+  };
+  trayPending.sourceEl.classList.add('ghosting');
+  window.addEventListener('pointermove', onTrayPointerMove, {passive:false});
+  window.addEventListener('pointerup', endTrayPointer);
+  window.addEventListener('pointercancel', endTrayPointer);
+}
+function createFloatingHexFromTray(pending){
+  const srcRect = pending.sourceEl.getBoundingClientRect();
+  const vpRect = viewport.getBoundingClientRect();
+  const localX = srcRect.left - vpRect.left - panX;
+  const localY = srcRect.top - vpRect.top - panY;
+  const ghost = createBoardHex(pending.label,pending.kind,localX,localY);
+  ghost.classList.add('from-tray');
+  ghost._sourceEl = pending.sourceEl;
+  return ghost;
+}
+function onTrayPointerMove(e){
+  if(!trayPending || e.pointerId !== trayPending.pointerId) return;
+  const dx = e.clientX - trayPending.startX;
+  const dy = e.clientY - trayPending.startY;
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+
+  if(trayPending.mode === 'undecided'){
+    if(absY >= 18 && absY > absX * 1.25){
+      trayPending.mode = 'scroll';
+      endTrayPointer(e);
+      return;
+    }
+    if(absX >= 8 && absX > absY * 0.55){
+      trayPending.mode = 'dragCandidate';
+    }else{
+      return;
+    }
+  }
+  if(trayPending.mode === 'scroll'){
+    endTrayPointer(e);
+    return;
+  }
+
+  e.preventDefault();
+
+  if(!dragState){
+    const ghost = createFloatingHexFromTray(trayPending);
+    beginDrag(e, ghost, trayPending.offsetX, trayPending.offsetY);
+    if(dragState) dragState.fromTray = true;
+  }else{
+    dragState.clientX = e.clientX;
+    dragState.clientY = e.clientY;
+    if(Math.hypot(e.clientX-dragState.startClientX,e.clientY-dragState.startClientY) > BOARD_DRAG_THRESHOLD){
+      dragState.moved = true;
+    }
+    if(!dragState.pending){
+      dragState.pending = true;
+      rafMove = requestAnimationFrame(applyDragFrame);
+    }
+  }
+
+  const trayRight = tray.getBoundingClientRect().right;
+  const distanceOut = e.clientX - trayRight;
+  if(dragState && dragState.hex && !trayPending.extracted){
+    const scale = 1 + Math.max(0,Math.min(0.04,distanceOut*0.0015));
+    dragState.hex.style.transform = `scale(${scale})`;
+    dragState.hex.style.filter = `saturate(${1+Math.max(0,Math.min(0.04,distanceOut*0.002))})`;
+  }
+  if(!trayPending.extracted && distanceOut > EXTRACT_MARGIN){
+    trayPending.extracted = true;
+    if(trayPending.sourceEl && trayPending.sourceEl.isConnected){
+      trayPending.sourceEl.style.visibility = 'hidden';
+      trayPending.sourceEl.classList.remove('ghosting');
+    }
+    if(dragState && dragState.hex) dragState.hex.classList.add('extracted');
+  }
+}
+function endTrayPointer(e){
+  window.removeEventListener('pointermove', onTrayPointerMove);
+  window.removeEventListener('pointerup', endTrayPointer);
+  window.removeEventListener('pointercancel', endTrayPointer);
+
+  if(trayPending && !trayPending.extracted){
+    if(dragState && dragState.hex){
+      const ghost = dragState.hex;
+      if(ghost.releasePointerCapture && e){
+        try{ghost.releasePointerCapture(e.pointerId)}catch(_){}
+      }
+      ghost.removeEventListener('pointermove', onDragMove);
+      ghost.removeEventListener('pointerup', endDrag);
+      ghost.removeEventListener('pointercancel', endDrag);
+      ghost.remove();
+      dragState = null;
+    }
+    if(trayPending.sourceEl && trayPending.sourceEl.isConnected){
+      trayPending.sourceEl.style.visibility = '';
+      trayPending.sourceEl.classList.remove('ghosting');
+    }
+  }else if(trayPending && trayPending.extracted){
+    if(dragState && dragState.hex){
+      dragState.hex.classList.remove('from-tray','extracted');
+      dragState.hex.style.transform = '';
+      dragState.hex.style.filter = '';
+    }
+  }
+  trayPending = null;
+}
+
+function startDragExisting(e){
+  e.preventDefault();
+  e.stopPropagation();
+  const hex = e.currentTarget;
+  const rect = hex.getBoundingClientRect();
+  beginDrag(e, hex, e.clientX-rect.left, e.clientY-rect.top);
+}
+function beginDrag(e,hex,offsetX,offsetY){
+  dragState = {
+    hex,offsetX,offsetY,pointerId:e.pointerId,
+    overTrash:false,clientX:e.clientX,clientY:e.clientY,pending:false,
+    startClientX:e.clientX,startClientY:e.clientY,moved:false
+  };
+  hex.classList.add('dragging');
+  hex.style.zIndex = ++zCounter;
+  if(hex.setPointerCapture){
+    try{hex.setPointerCapture(e.pointerId)}catch(_){}
+  }
+  hex.addEventListener('pointermove', onDragMove);
+  hex.addEventListener('pointerup', endDrag);
+  hex.addEventListener('pointercancel', endDrag);
+}
+function isOverTrash(clientX,clientY){
+  const r = trash.getBoundingClientRect();
+  return clientX>=r.left && clientX<=r.right && clientY>=r.top && clientY<=r.bottom;
+}
+function applyDragFrame(){
+  rafMove = 0;
+  if(!dragState) return;
+
+  const overTrash = isOverTrash(dragState.clientX,dragState.clientY);
+  dragState.overTrash = overTrash;
+  trash.classList.toggle('active', overTrash);
+
+  const p = pointerToWorkspace(dragState.clientX,dragState.clientY);
+  const useLoose = dragState.hex.classList.contains('from-tray') && !dragState.hex.classList.contains('extracted');
+  const raw = (useLoose ? constrainLoose : constrain)(p.x-dragState.offsetX, p.y-dragState.offsetY);
+  const snap = candidateSnapPositions(raw.x,raw.y);
+  let x = raw.x, y = raw.y;
+  const canSnap = snap && snap.d <= snapRadius() && !overTrash;
+  if(canSnap){
+    const pull = Math.max(0.18, 1 - snap.d / snapRadius()) * 0.42;
+    x = raw.x + (snap.x-raw.x)*pull;
+    y = raw.y + (snap.y-raw.y)*pull;
+  }
+  dragState.hex.style.left = `${x}px`;
+  dragState.hex.style.top = `${y}px`;
+  dragState.hex.classList.toggle('snap-candidate', !!canSnap);
+  dragState.pending = false;
+}
+function onDragMove(e){
+  if(!dragState || e.pointerId !== dragState.pointerId) return;
+  dragState.clientX = e.clientX;
+  dragState.clientY = e.clientY;
+  if(Math.hypot(e.clientX-dragState.startClientX,e.clientY-dragState.startClientY) > BOARD_DRAG_THRESHOLD){
+    dragState.moved = true;
+  }
+  if(dragState.pending) return;
+  dragState.pending = true;
+  rafMove = requestAnimationFrame(applyDragFrame);
+}
+function endDrag(e){
+  if(!dragState || e.pointerId !== dragState.pointerId) return;
+  if(rafMove){
+    cancelAnimationFrame(rafMove);
+    rafMove = 0;
+    applyDragFrame();
+  }
+  const {hex,overTrash} = dragState;
+  const wasTap = !dragState.moved && !overTrash;
+  const sourceEl = hex._sourceEl || null;
+  trash.classList.remove('active');
+
+  if(hex.classList.contains('from-tray') && !hex.classList.contains('extracted')){
+    if(sourceEl && sourceEl.isConnected){
+      sourceEl.style.visibility = '';
+      sourceEl.classList.remove('ghosting');
+    }
+    hex.remove();
+  }else if(overTrash){
+    if(sourceEl && sourceEl.isConnected){
+      usedTrayItems.delete(trayKey(hex.dataset.label,hex.dataset.kind));
+      sourceEl.style.visibility = '';
+      sourceEl.classList.remove('ghosting');
+    }else if(hex.dataset.markerLocked !== '1'){
+      usedTrayItems.delete(trayKey(hex.dataset.label,hex.dataset.kind));
+      addBackToTray(hex.dataset.label,hex.dataset.kind);
+    }
+    hex.remove();
+  }else if(wasTap){
+    if(hex.dataset.coreEditable === '1'){
+      openCoreEditor(hex, hex.dataset.label || '');
+    }else{
+      cycleMarker(hex);
+    }
+    if(sourceEl){
+      usedTrayItems.add(trayKey(hex.dataset.label,hex.dataset.kind));
+      if(sourceEl.isConnected) sourceEl.remove();
+    }
+    hex._sourceEl = null;
+    triggerDropEffect(hex);
+  }else{
+    const x = parseFloat(hex.style.left) || 0;
+    const y = parseFloat(hex.style.top) || 0;
+    const snap = candidateSnapPositions(x,y);
+    if(snap && snap.d <= snapRadius()){
+      const pos = constrain(snap.x,snap.y);
+      const moved = Math.abs(pos.x-x)>1 || Math.abs(pos.y-y)>1;
+      hex.style.left = `${pos.x}px`;
+      hex.style.top = `${pos.y}px`;
+      if(moved) triggerSnapEffect(hex);
+      else triggerDropEffect(hex);
+    }else{
+      const pos = constrain(x,y);
+      hex.style.left = `${pos.x}px`;
+      hex.style.top = `${pos.y}px`;
+      triggerDropEffect(hex);
+    }
+    if(sourceEl){
+      usedTrayItems.add(trayKey(hex.dataset.label,hex.dataset.kind));
+      if(sourceEl.isConnected) sourceEl.remove();
+    }
+    hex._sourceEl = null;
+  }
+
+  hex.classList.remove('dragging','snap-candidate','from-tray','extracted');
+  if(hex.releasePointerCapture){
+    try{hex.releasePointerCapture(e.pointerId)}catch(_){}
+  }
+  hex.removeEventListener('pointermove', onDragMove);
+  hex.removeEventListener('pointerup', endDrag);
+  hex.removeEventListener('pointercancel', endDrag);
+  dragState = null;
+}
+
+function startPan(e){
+  if(e.target.closest('.hex') || e.target.closest('#tray') || e.target.closest('#clearBtn') || e.target.closest('#trash') || e.target.closest('#coreEditor')) return;
+  panState = {pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,originX:panX,originY:panY};
+  viewport.classList.add('panning');
+  if(viewport.setPointerCapture){
+    try{viewport.setPointerCapture(e.pointerId)}catch(_){}
+  }
+}
+function onPanMove(e){
+  if(!panState || e.pointerId !== panState.pointerId) return;
+  panX = panState.originX + (e.clientX-panState.startX);
+  panY = panState.originY + (e.clientY-panState.startY);
+  applyPan();
+}
+function endPan(e){
+  if(!panState || e.pointerId !== panState.pointerId) return;
+  viewport.classList.remove('panning');
+  if(viewport.releasePointerCapture){
+    try{viewport.releasePointerCapture(e.pointerId)}catch(_){}
+  }
+  panState = null;
+}
+viewport.addEventListener('pointerdown', startPan);
+viewport.addEventListener('pointermove', onPanMove);
+viewport.addEventListener('pointerup', endPan);
+viewport.addEventListener('pointercancel', endPan);
+
+clearBtn.addEventListener('click', ()=>{
+  workspace.innerHTML = '';
+  usedTrayItems.clear();
+  panX = 0;
+  panY = 0;
+  applyPan();
+  closeCoreEditor();
+  fillTray();
+  placeInitialCore();
+});
+coreEditorOk.addEventListener('click', applyCoreEditor);
+coreEditorCancel.addEventListener('click', closeCoreEditor);
+coreEditorInput.addEventListener('keydown', e=>{
+  if(e.key === 'Enter') applyCoreEditor();
+  if(e.key === 'Escape') closeCoreEditor();
+});
+
+document.addEventListener('dragstart', e=>e.preventDefault());
+document.addEventListener('selectstart', e=>e.preventDefault());
+document.addEventListener('contextmenu', e=>{
+  if(e.target.closest('.hex') || e.target.closest('#viewport') || e.target.closest('#tray')) e.preventDefault();
+});
+
+fillTray();
+applyPan();
+placeInitialCore();
+</script>
+</body>
+</html>
